@@ -5,6 +5,9 @@ import { getCurrentUser } from '@/lib/auth';
 
 import { getTodayString, APP_TIMEZONE } from '@/lib/utils';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 /** The next serving day (lib/serving-day.ts). */
 const nextMealDate = () => nextServingDay();
 
@@ -99,25 +102,27 @@ export async function GET(req: Request) {
 
     const tomorrowMealCountsMap = new Map<string, { mealName: string; count: number; category: string; isVegetarian: boolean }>();
     for (const it of tomorrowItems) {
-      const existing = tomorrowMealCountsMap.get(it.mealId);
+      const qty = Number(it.quantity) || 0;
+      const mealKey = String(it.mealId || it.mealName || 'unknown');
+      const existing = tomorrowMealCountsMap.get(mealKey);
       if (existing) {
-        existing.count += it.quantity;
+        existing.count += qty;
       } else {
-        tomorrowMealCountsMap.set(it.mealId, {
+        tomorrowMealCountsMap.set(mealKey, {
           mealName: it.mealName || it.meal?.name || 'Meal',
-          count: it.quantity,
+          count: qty,
           category: it.meal?.category || 'General',
           isVegetarian: Boolean(it.meal?.isVegetarian),
         });
       }
     }
     const tomorrowProduction = Array.from(tomorrowMealCountsMap.values()).sort((a, b) => b.count - a.count);
-    const tomorrowTotalMeals = tomorrowItems.reduce((sum: number, it: any) => sum + it.quantity, 0);
+    const tomorrowTotalMeals = tomorrowItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
 
-    const todayTotalMeals = todayItems.reduce((sum: number, it: any) => sum + it.quantity, 0);
+    const todayTotalMeals = todayItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
 
     const totalOrders = allActiveOrders.length;
-    const totalOrderValue = allActiveOrders.reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
+    const totalOrderValue = allActiveOrders.reduce((sum: number, o: any) => sum + (Number(o.totalAmount) || 0), 0);
     const totalItems = tomorrowTotalMeals + todayTotalMeals;
     const studentsOrdered = new Set([...tomorrowItems, ...todayItems].map((it: any) => it.studentId)).size;
 
@@ -127,7 +132,10 @@ export async function GET(req: Request) {
       totalAmount: o.totalAmount,
       orderStatus: o.orderStatus,
       paymentStatus: o.paymentStatus,
-      createdAt: o.createdAt.toISOString(),
+      createdAt:
+        o.createdAt instanceof Date && !Number.isNaN(o.createdAt.getTime())
+          ? o.createdAt.toISOString()
+          : new Date(0).toISOString(),
       items: (o.items || []).map((it: any) => ({
         mealName: it.mealName || it.meal?.name || 'Meal',
         studentName: it.student?.name || 'Student',
