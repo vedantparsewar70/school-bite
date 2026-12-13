@@ -181,6 +181,24 @@ export function cleanDoc<T extends Record<string, any>>(obj: T): T {
   return result;
 }
 
+/** Converts ISO strings, Dates, or Firestore Timestamps to a valid Date without throwing on `.toISOString()`. */
+function toValidDate(value: unknown, fallback: Date = new Date()): Date {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? new Date(0) : value;
+  if (typeof (value as { toDate?: unknown }).toDate === 'function') {
+    const converted = (value as { toDate: () => Date }).toDate();
+    return converted instanceof Date && !Number.isNaN(converted.getTime()) ? converted : new Date(0);
+  }
+  if (typeof value === 'object') {
+    const secs = (value as { _seconds?: unknown; seconds?: unknown })._seconds ?? (value as { seconds?: unknown }).seconds;
+    if (typeof secs === 'number' && Number.isFinite(secs)) {
+      return new Date(secs * 1000);
+    }
+  }
+  const parsed = new Date(value as string | number);
+  return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
+}
+
 // Convert Firestore doc to JS object
 function docData(doc: DocumentSnapshot): any {
   if (!doc.exists) return null;
@@ -188,8 +206,8 @@ function docData(doc: DocumentSnapshot): any {
   return {
     id: doc.id,
     ...data,
-    createdAt: data.createdAt ? new Date(data.createdAt) : new Date(),
-    updatedAt: data.updatedAt ? new Date(data.updatedAt) : new Date(),
+    createdAt: toValidDate(data.createdAt),
+    updatedAt: toValidDate(data.updatedAt),
   };
 }
 
@@ -216,7 +234,9 @@ export function invalidateStaticCache(collectionName?: string) {
 // Ultra-fast batch fetch of documents by ID using Firestore db.getAll in chunks with static caching
 async function batchGetDocs(collectionName: string, ids: (string | undefined | null)[]): Promise<Map<string, any>> {
   const map = new Map<string, any>();
-  const uniqueIds = Array.from(new Set(ids.filter((id): id is string => Boolean(id))));
+  const uniqueIds = Array.from(
+    new Set(ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0 && !id.includes('/')))
+  );
   if (uniqueIds.length === 0) return map;
 
   const now = Date.now();

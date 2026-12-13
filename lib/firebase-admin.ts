@@ -46,8 +46,8 @@ export function normalizePrivateKey(key: string | undefined): string | undefined
   if (!key) return undefined;
 
   const normalized = stripWrappingQuotes(key)
-    .replace(/\\r\\n/g, '\n')
-    .replace(/\\n/g, '\n')
+    .replace(/\\+r\\+n/g, '\n')
+    .replace(/\\+n/g, '\n')
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '\n')
     .trim();
