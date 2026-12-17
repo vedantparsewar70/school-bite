@@ -172,7 +172,6 @@ export default function PaymentsPage() {
               <thead className="bg-slate-50 border-b border-slate-100 text-slate-400 uppercase font-bold text-[10px]">
                 <tr>
                   <th className="py-3.5 px-4 sm:px-6">Transaction ID</th>
-                  <th className="py-3.5 px-4">Order ID</th>
                   <th className="py-3.5 px-4">Date & Time</th>
                   <th className="py-3.5 px-4">Method & Details</th>
                   <th className="py-3.5 px-4 text-right">Amount</th>
@@ -187,18 +186,16 @@ export default function PaymentsPage() {
                       <p className="text-[10px] text-slate-400 font-mono">{p.transactionRef}</p>
                     </td>
 
-                    <td className="py-4 px-4">
+                    {/* The order ID is not shown to parents; the date links to the order instead. */}
+                    <td className="py-4 px-4 font-medium">
                       <Link
                         href={`/parent/orders?orderId=${p.orderId}`}
-                        className="font-mono font-bold text-amber-700 hover:underline flex items-center gap-1"
+                        className="text-amber-700 hover:underline inline-flex items-center gap-1"
+                        aria-label={`View the order paid on ${formatDateTimePretty(p.createdAt)}`}
                       >
-                        {p.orderId}
-                        <ArrowUpRight className="w-3 h-3" />
+                        {formatDateTimePretty(p.createdAt)}
+                        <ArrowUpRight className="w-3 h-3 shrink-0" />
                       </Link>
-                    </td>
-
-                    <td className="py-4 px-4 text-slate-600 font-medium">
-                      {formatDateTimePretty(p.createdAt)}
                     </td>
 
                     <td className="py-4 px-4">

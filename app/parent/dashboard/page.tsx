@@ -20,7 +20,7 @@ import { useAuth } from '@/components/AuthContext';
 import { useCart } from '@/components/CartContext';
 import { useToast } from '@/components/ToastContext';
 import { useChildren } from '@/components/ChildrenContext';
-import { formatINR, formatDatePretty, getTodayString, getOrderStatusColor } from '@/lib/utils';
+import { formatINR, formatDatePretty, formatDateTimePretty, getTodayString, getOrderStatusColor } from '@/lib/utils';
 import VegBadge from '@/components/VegBadge';
 import ChildAvatar from '@/components/ChildAvatar';
 import MealIcon from '@/components/MealIcon';
@@ -452,7 +452,8 @@ export default function ParentDashboard() {
                     className="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs space-y-2 hover:border-amber-200 transition-colors"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-slate-800">{order.id}</span>
+                      {/* The order ID is not shown to parents: the card is headed by when it was ordered. */}
+                      <span className="text-xs font-bold text-slate-800">Ordered {formatDateTimePretty(order.createdAt)}</span>
                       <span
                         className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${statusStyle.bg}`}
                       >
