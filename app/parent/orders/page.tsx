@@ -192,9 +192,7 @@ function OrdersPageContent() {
                 {/* Header Row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-sm font-extrabold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg">
-                      {order.id}
-                    </span>
+                    {/* The order ID is not shown to parents (payment-issue notices above keep a "Ref" to quote). */}
                     <span className="text-xs text-slate-400">
                       Ordered: {formatDateTimePretty(order.createdAt)}
                     </span>

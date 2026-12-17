@@ -223,11 +223,8 @@ export default function OrderConfirmationPage() {
       {isPaid && order ? (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-100 shadow-xl space-y-6">
         {/* Order Meta Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 sm:p-4 rounded-2xl bg-amber-50/60 border border-amber-100 text-xs">
-          <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400">Order ID</span>
-            <p className="font-mono font-extrabold text-slate-900 text-sm truncate">{orderId}</p>
-          </div>
+        {/* The order ID is not shown to parents (staff and admin screens still show it). */}
+        <div className="grid grid-cols-2 gap-3 p-3.5 sm:p-4 rounded-2xl bg-amber-50/60 border border-amber-100 text-xs">
           <div>
             <span className="text-[10px] uppercase font-bold text-slate-400">Total Amount</span>
             <p className="font-black text-amber-700 text-sm">{formatINR(order?.totalAmount || 0)}</p>
