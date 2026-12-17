@@ -55,8 +55,11 @@ export async function GET(req: Request) {
       whereClause.date = todayStr;
     }
 
-    const allowAllergyOrdersSettingPromise = getSystemSetting('ALLOW_ALLERGY_ORDERS', 'true');
-    const brunchPricesPromise = getBrunchPrices();
+    // Read alongside the lookups below. Marked as handled straight away: if an earlier step fails
+    // (e.g. the database is unreachable) the request ends in the catch at the bottom, and these reads
+    // must not fail later as unhandled promise rejections. Their errors still surface at the await.
+    const settingsPromise = Promise.all([getSystemSetting('ALLOW_ALLERGY_ORDERS', 'true'), getBrunchPrices()]);
+    settingsPromise.catch(() => undefined);
     // One ordering cutoff for every class and day ("Ordering closes at"; overrides stored entry times).
     await loadOrderingCutoff();
 
@@ -130,9 +133,8 @@ export async function GET(req: Request) {
       ? allMenus.filter((m) => displayMenuEntry(allMenus as MenuEntryLike[], m.date, filterCategory)?.id === m.id)
       : allMenus;
 
-    const allowAllergyOrdersSetting = await allowAllergyOrdersSettingPromise;
+    const [allowAllergyOrdersSetting, brunchPrices] = await settingsPromise;
     const allowAllergyOrders = allowAllergyOrdersSetting === 'true';
-    const brunchPrices = await brunchPricesPromise;
     // The main brunch price is the class price: the child's class, else the requested class, else the
     // entry's own class (an older entry shared by 'ALL' classes has no single price without a class).
     const viewCategory = filterCategory ? normalizeStudentCategory(filterCategory) : null;
