@@ -13,7 +13,7 @@ import { STUDENT_CATEGORIES, type StudentCategory } from './student-category';
 export type BrunchPrices = Record<StudentCategory, number>;
 
 export const BRUNCH_PRICES_KEY = 'BRUNCH_PRICES';
-export const DEFAULT_BRUNCH_PRICES: BrunchPrices = { 'Pre-primary': 60, Primary: 75, Secondary: 90 };
+export const DEFAULT_BRUNCH_PRICES: BrunchPrices = { 'Pre-primary': 65, Primary: 75, Secondary: 90 };
 export const MAX_BRUNCH_PRICE = 500;
 
 export const isValidBrunchPrice = (v: unknown): v is number =>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { ALLERGEN_FEATURE_ENABLED, ALLERGEN_NOT_PROVIDED_NOTE } from '@/lib/allergen-feature';
 import Link from 'next/link';
 import {
   CalendarDays,
@@ -270,7 +271,7 @@ function MenuPageContent() {
       showToast(qty >= (extra.maxPerChild || 3) ? `At most ${extra.maxPerChild || 3} ${extra.meal.name} per child per day` : `Only ${extra.availableQuantity} left`, 'error');
       return;
     }
-    if (extra.allergyEvaluation?.hasConflict) {
+    if (ALLERGEN_FEATURE_ENABLED && extra.allergyEvaluation?.hasConflict) {
       if (!allowAllergyOrders) {
         showToast(`${extra.meal.name} conflicts with ${selectedChild.name.split(' ')[0]}'s allergy profile.`, 'error');
         return;
@@ -339,7 +340,7 @@ function MenuPageContent() {
     // parent confirms. The server checks again at payment.
     const allergy = menuItem.allergyEvaluation;
     const matching: string[] = Array.isArray(allergy?.matchingAllergens) ? allergy.matchingAllergens : [];
-    if (allergy?.hasConflict) {
+    if (ALLERGEN_FEATURE_ENABLED && allergy?.hasConflict) {
       const first = selectedChild.name.split(' ')[0];
       if (!allowAllergyOrders) {
         showToast(`${menuItem.meal?.name || 'This meal'} conflicts with ${first}'s allergy profile.`, 'error');
@@ -385,6 +386,11 @@ function MenuPageContent() {
           <p className="text-[11px] sm:text-xs font-semibold text-amber-700 mt-0.5">
             Order before {cutoffLabel(orderingCutoff)} on the meal day.
           </p>
+          {!ALLERGEN_FEATURE_ENABLED && (
+            <p className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-0.5" data-testid="allergen-note">
+              {ALLERGEN_NOT_PROVIDED_NOTE}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -674,7 +680,7 @@ function MenuPageContent() {
                       <p className="text-slate-600 leading-relaxed text-[11px]">
                         {menuItem.meal.ingredients}
                       </p>
-                      {menuItem.meal.allergens && (
+                      {ALLERGEN_FEATURE_ENABLED && menuItem.meal.allergens && (
                         <p className="text-[11px] text-amber-800 font-medium pt-0.5">
                           <strong>Contains allergens:</strong> {menuItem.meal.allergens}
                         </p>
@@ -683,7 +689,7 @@ function MenuPageContent() {
                   )}
 
                   {/* Allergy conflict warning */}
-                  {menuItem.allergyEvaluation?.hasConflict && (
+                  {ALLERGEN_FEATURE_ENABLED && menuItem.allergyEvaluation?.hasConflict && (
                     <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-start gap-2.5 text-xs text-rose-800 font-medium">
                       <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                       <div>
@@ -847,7 +853,7 @@ function MenuPageContent() {
                             </button>
                           )}
                         </div>
-                        {extra.allergyEvaluation?.hasConflict && (
+                        {ALLERGEN_FEATURE_ENABLED && extra.allergyEvaluation?.hasConflict && (
                           <p className="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 flex items-start gap-2">
                             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                             <span>

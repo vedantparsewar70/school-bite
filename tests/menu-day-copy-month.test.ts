@@ -66,7 +66,7 @@ test('Edit for this day: a copy is used on that day and class only; other days a
 test('a same-name copy (no price: set by class) is allowed, and the monthly import never matches day-only copies', async () => {
   const res = await copy({ date: WED, studentCategory: 'ALL', mealId: 'meal_soya', name: 'Soyabean Masala + Dal + Chapati + Salad', isVegetarian: false });
   assert.equal(res.status, 200);
-  const prices: Record<string, number> = { 'Pre-primary': 60, Primary: 75, Secondary: 90 };
+  const prices: Record<string, number> = { 'Pre-primary': 65, Primary: 75, Secondary: 90 };
   for (const c of ['Pre-primary', 'Primary', 'Secondary']) assert.deepEqual(await parentSees(WED, c), [['Soyabean Masala + Dal + Chapati + Salad', prices[c]]]);
 
   const plan: MonthlyMenuPlan = {

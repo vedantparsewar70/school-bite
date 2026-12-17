@@ -25,7 +25,7 @@ import { GET as reports } from '../app/api/admin/reports/route';
 import { POST as teacherOrder } from '../app/api/teacher/orders/route';
 
 /**
- * Brunch price by class: Pre-primary ₹60, Primary ₹75, Secondary ₹90 by default, for every main
+ * Brunch price by class: Pre-primary ₹65, Primary ₹75, Secondary ₹90 by default, for every main
  * brunch whatever the dish. Extras and the teacher menu keep their own prices. Fake database only.
  */
 
@@ -89,7 +89,7 @@ const sentAmount = (orderId: string) => cf.created.find((o) => o.order_id === or
 // --- Charging ----------------------------------------------------------------------------------
 
 test('each class is charged its own brunch price, whatever the dish price or what the browser sends', async () => {
-  const expected: Record<string, number> = { stu_pp: 60, stu_pri: 75, stu_sec: 90 };
+  const expected: Record<string, number> = { stu_pp: 65, stu_pri: 75, stu_sec: 90 };
   for (const [studentId, amount] of Object.entries(expected)) {
     const { orderId, totalAmount } = await start([line(studentId)]);
     assert.equal(totalAmount, amount, studentId);
@@ -100,10 +100,10 @@ test('each class is charged its own brunch price, whatever the dish price or wha
 
 test('one cart with children in two classes: each line at its class price; paid lines keep it', async () => {
   const { orderId, totalAmount } = await start([line('stu_pp'), line('stu_sec')]);
-  assert.equal(totalAmount, 60 + 90);
-  assert.equal((await pay(orderId, 150)).state, 'PAID');
+  assert.equal(totalAmount, 65 + 90);
+  assert.equal((await pay(orderId, 155)).state, 'PAID');
   const lines = fs.list('orderItems').filter((i) => i.orderId === orderId).map((i) => [i.studentId, i.unitPrice, i.totalPrice]).sort();
-  assert.deepEqual(lines, [['stu_pp', 60, 60], ['stu_sec', 90, 90]]);
+  assert.deepEqual(lines, [['stu_pp', 65, 65], ['stu_sec', 90, 90]]);
 });
 
 test('extras keep their own dish price; a dish with no price cannot be sold as an extra', async () => {
@@ -172,17 +172,17 @@ test('a checkout started before a price change is completed at its original amou
 // --- What is shown matches what is charged -------------------------------------------------------
 
 test('parent menu, cart check, Student Menu cards and Month view all show the class price', async () => {
-  for (const [studentId, price] of [['stu_pp', 60], ['stu_pri', 75], ['stu_sec', 90]] as const) {
+  for (const [studentId, price] of [['stu_pp', 65], ['stu_pri', 75], ['stu_sec', 90]] as const) {
     const menu = await (await parentMenu(jsonRequest(`/api/menu?date=${DAY}&childId=${studentId}`, 'GET', undefined, parent))).json();
     assert.deepEqual(menu.menus.map((m: any) => m.meal.price), [price], `${studentId} menu`);
   }
 
   // Cart check: per child, from the child's record (a forged class is ignored).
   const v = await (await validateCart(jsonRequest('/api/parent/cart/validate', 'POST', { cartItems: [line('stu_pp'), line('stu_pri'), line('stu_sec')] }, parent))).json();
-  assert.deepEqual(v.items.map((i: any) => [i.studentId, i.serverPrice]), [['stu_pp', 60], ['stu_pri', 75], ['stu_sec', 90]]);
+  assert.deepEqual(v.items.map((i: any) => [i.studentId, i.serverPrice]), [['stu_pp', 65], ['stu_pri', 75], ['stu_sec', 90]]);
 
   const [day] = await menuDays(DAY, 1);
-  assert.deepEqual(day.classes.map((c) => [c.category, c.price]), [['Pre-primary', 60], ['Primary', 75], ['Secondary', 90]]);
+  assert.deepEqual(day.classes.map((c) => [c.category, c.price]), [['Pre-primary', 65], ['Primary', 75], ['Secondary', 90]]);
 
   // And checkout charges exactly what the cart showed.
   const { totalAmount } = await start([line('stu_pp'), line('stu_pri'), line('stu_sec')]);
@@ -193,13 +193,13 @@ test('the cart keeps a separate price for each child (same dish, same day, diffe
   const { serverPricesFrom, displayCartTotal } = await import('../lib/cart-pricing');
   const cart = [line('stu_pp'), line('stu_sec')];
   const v = await (await validateCart(jsonRequest('/api/parent/cart/validate', 'POST', { cartItems: cart }, parent))).json();
-  assert.equal(displayCartTotal(cart as any, serverPricesFrom(v.items)), 150);
+  assert.equal(displayCartTotal(cart as any, serverPricesFrom(v.items)), 155);
 });
 
 // --- Settings ------------------------------------------------------------------------------------
 
-test('defaults 60 / 75 / 90 apply until someone saves; a broken stored value falls back per class', async () => {
-  assert.deepEqual(DEFAULT_BRUNCH_PRICES, { 'Pre-primary': 60, Primary: 75, Secondary: 90 });
+test('defaults 65 / 75 / 90 apply until someone saves; a broken stored value falls back per class', async () => {
+  assert.deepEqual(DEFAULT_BRUNCH_PRICES, { 'Pre-primary': 65, Primary: 75, Secondary: 90 });
   assert.deepEqual((await (await getPrices(jsonRequest('/api/admin/menus/brunch-prices', 'GET', undefined, staff))).json()).prices, DEFAULT_BRUNCH_PRICES);
   assert.equal(fs.getDoc('systemSettings', 'BRUNCH_PRICES'), undefined, 'nothing is written by reading');
 
@@ -242,7 +242,7 @@ test('only staff and admin can change prices; whole rupees from ₹1 to ₹500 f
 test('the confirmation lists old → new for each class that changes', () => {
   const v = validateBrunchPrices({ 'Pre-primary': 60, Primary: 75, Secondary: 900 });
   assert.equal(v.ok, false, '₹900 is over the ₹500 cap');
-  assert.deepEqual(priceChanges(DEFAULT_BRUNCH_PRICES, { 'Pre-primary': 60, Primary: 80, Secondary: 450 }), ['Primary: ₹75 → ₹80', 'Secondary: ₹90 → ₹450']);
+  assert.deepEqual(priceChanges(DEFAULT_BRUNCH_PRICES, { 'Pre-primary': 65, Primary: 80, Secondary: 450 }), ['Primary: ₹75 → ₹80', 'Secondary: ₹90 → ₹450']);
   assert.deepEqual(priceChanges(DEFAULT_BRUNCH_PRICES, DEFAULT_BRUNCH_PRICES), []);
 });
 
@@ -268,7 +268,7 @@ test('the monthly import works without prices; its dishes sell at the class pric
   assert.ok(imported.length > 0 && imported.every((m) => m.price === null), 'new dishes have no price');
 
   const [monday] = await menuDays('2026-11-02', 1);
-  assert.deepEqual(monday.classes.map((c) => c.price), [60, 75, 90]);
+  assert.deepEqual(monday.classes.map((c) => c.price), [65, 75, 90]);
 });
 
 // --- Screens -------------------------------------------------------------------------------------

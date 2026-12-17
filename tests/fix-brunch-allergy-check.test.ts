@@ -31,10 +31,13 @@ afterEach(() => {
   setFirestoreForTesting(null);
 });
 
-test('the menu tells the page about the brunch conflict and the school policy', async () => {
+test('allergens off: the menu reports no brunch conflict and sends no allergen fields (stored data kept)', async () => {
   const body = await (await menu(jsonRequest(`/api/menu?date=${DAY}&childId=stu_1`, 'GET', undefined, parent))).json();
-  assert.equal(body.menus[0].allergyEvaluation.hasConflict, true);
-  assert.deepEqual(body.menus[0].allergyEvaluation.matchingAllergens.map((a: string) => a.toLowerCase()), ['milk']);
+  assert.equal(body.menus[0].allergyEvaluation.hasConflict, false);
+  assert.deepEqual(body.menus[0].allergyEvaluation.matchingAllergens, []);
+  assert.equal(body.menus[0].meal.allergens, undefined);
+  assert.deepEqual(body.menus[0].meal.allergensList, []);
+  assert.equal(fs.getDoc('meals', 'meal_paneer')?.allergens, 'Milk', 'the stored allergens are not deleted');
   assert.equal(body.policy.allowAllergyOrders, true);
   await setSystemSetting('ALLOW_ALLERGY_ORDERS', 'false');
   const blocked = await (await menu(jsonRequest(`/api/menu?date=${DAY}&childId=stu_1`, 'GET', undefined, parent))).json();

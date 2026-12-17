@@ -18,6 +18,7 @@ import {
 import VegBadge from '@/components/VegBadge';
 import ChildAvatar from '@/components/ChildAvatar';
 import { formatINR } from '@/lib/utils';
+import { ALLERGEN_FEATURE_ENABLED } from '@/lib/allergen-feature';
 import LoadError, { loadFailedMessage } from '@/components/LoadError';
 import { classDivisionLabel } from '@/lib/division';
 
@@ -140,7 +141,7 @@ export default function AdminUsersPage() {
             <span>Students & Parents</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Student details, allergies and parent contacts.
+            {ALLERGEN_FEATURE_ENABLED ? 'Student details, allergies and parent contacts.' : 'Student details and parent contacts.'}
           </p>
         </div>
 
@@ -154,7 +155,7 @@ export default function AdminUsersPage() {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Students & Allergies ({totalStudentsCount})
+            {ALLERGEN_FEATURE_ENABLED ? 'Students & Allergies' : 'Students'} ({totalStudentsCount})
           </button>
           <button
             onClick={() => setActiveTab('parents')}
@@ -170,7 +171,7 @@ export default function AdminUsersPage() {
       </div>
 
       {/* Metric Badges Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className={`grid grid-cols-1 ${ALLERGEN_FEATURE_ENABLED ? 'sm:grid-cols-3' : ''} gap-4`}>
         <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-2xs flex items-center justify-between">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Enrolled</span>
@@ -181,6 +182,8 @@ export default function AdminUsersPage() {
           </div>
         </div>
 
+        {ALLERGEN_FEATURE_ENABLED && (
+        <>
         <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-2xs flex items-center justify-between">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Allergies Recorded</span>
@@ -200,6 +203,8 @@ export default function AdminUsersPage() {
             <ShieldAlert className="w-5 h-5" />
           </div>
         </div>
+        </>
+        )}
       </div>
 
       {activeTab === 'students' ? (
@@ -209,7 +214,7 @@ export default function AdminUsersPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <span className="font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                 <Filter className="w-3.5 h-3.5 text-purple-600" />
-                <span>Filter by Allergy Status</span>
+                <span>{ALLERGEN_FEATURE_ENABLED ? 'Filter by Allergy Status' : 'Filters'}</span>
               </span>
               <button
                 onClick={() => {
@@ -240,6 +245,8 @@ export default function AdminUsersPage() {
                 </div>
               </div>
 
+              {ALLERGEN_FEATURE_ENABLED && (
+              <>
               {/* Allergy State Filter */}
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Allergy Status</label>
@@ -270,6 +277,8 @@ export default function AdminUsersPage() {
                   ))}
                 </select>
               </div>
+              </>
+              )}
 
               {/* Class Filter */}
               <div>
@@ -295,7 +304,7 @@ export default function AdminUsersPage() {
             <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center space-y-3 max-w-md mx-auto">
               <Users className="w-12 h-12 text-slate-300 mx-auto" />
               <h3 className="text-base font-bold text-slate-800">No Students Found</h3>
-              <p className="text-xs text-slate-500">No students match the selected allergy or class filters.</p>
+              <p className="text-xs text-slate-500">No students match the selected filters.</p>
             </div>
           ) : (
             <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
@@ -309,8 +318,8 @@ export default function AdminUsersPage() {
                       <th className="py-3.5 px-3">Class</th>
                       <th className="py-3.5 px-3">Division</th>
                       <th className="py-3.5 px-4">Dietary Type</th>
-                      <th className="py-3.5 px-4">Allergies</th>
-                      <th className="py-3.5 px-4">Allergy Alert</th>
+                      {ALLERGEN_FEATURE_ENABLED && <th className="py-3.5 px-4">Allergies</th>}
+                      {ALLERGEN_FEATURE_ENABLED && <th className="py-3.5 px-4">Allergy Alert</th>}
                       <th className="py-3.5 px-3 text-center">Status</th>
                       <th className="py-3.5 px-4 text-right">Actions</th>
                     </tr>
@@ -348,6 +357,8 @@ export default function AdminUsersPage() {
                             </span>
                           </td>
 
+                          {ALLERGEN_FEATURE_ENABLED && (
+                          <>
                           {/* Allergies (Requirement 6) */}
                           <td className="py-3.5 px-4">
                             {hasAllergies ? (
@@ -387,6 +398,8 @@ export default function AdminUsersPage() {
                               </span>
                             )}
                           </td>
+                          </>
+                          )}
 
                           {/* Status */}
                           <td className="py-3.5 px-3 text-center">
@@ -512,6 +525,7 @@ export default function AdminUsersPage() {
                 <span className="font-bold text-slate-800">{selectedStudent.dietaryType}</span>
               </div>
 
+              {ALLERGEN_FEATURE_ENABLED && (
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Allergies</span>
                 {selectedStudent.allergies && selectedStudent.allergies !== 'None' ? (
@@ -531,6 +545,7 @@ export default function AdminUsersPage() {
                   </span>
                 )}
               </div>
+              )}
 
               {selectedStudent.dietaryRestrictions && (
                 <div>

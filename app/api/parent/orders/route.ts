@@ -6,6 +6,7 @@ import { getStudentCategory } from '@/lib/student-category';
 import { divisionOf } from '@/lib/division';
 import { CartItem, PaymentMethod } from '@/types';
 import { evaluateAllergyConflict, getSystemSetting } from '@/lib/allergy';
+import { ALLERGEN_FEATURE_ENABLED } from '@/lib/allergen-feature';
 import { db } from '@/lib/firebase-admin';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 import {
@@ -626,7 +627,9 @@ export async function POST(req: Request) {
         });
       }
 
-      const allergyResult = evaluateAllergyConflict(studentAllergiesList, mealAllergensList, student?.name, meal.name);
+      const allergyResult = ALLERGEN_FEATURE_ENABLED
+        ? evaluateAllergyConflict(studentAllergiesList, mealAllergensList, student?.name, meal.name)
+        : { hasConflict: false, matchingAllergens: [] as string[] };
 
       return {
         ...item,
@@ -644,7 +647,7 @@ export async function POST(req: Request) {
     totalAmount = Math.round(totalAmount * 100) / 100;
 
     // Check school allergy policy
-    const allowAllergySetting = await getSystemSetting('ALLOW_ALLERGY_ORDERS', 'true');
+    const allowAllergySetting = ALLERGEN_FEATURE_ENABLED ? await getSystemSetting('ALLOW_ALLERGY_ORDERS', 'true') : 'true';
     if (allowAllergySetting !== 'true') {
       const conflictingItem = evaluatedCartItems.find((it) => it.hasAllergyAlert);
       if (conflictingItem) {

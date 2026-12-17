@@ -107,7 +107,7 @@ test('the monthly import appears in the editor exactly as parents see it (dishes
 
   const monday = await day(MON);
   assert.deepEqual(monday.classes.map((c: any) => [c.mealName, c.price, c.ordered, c.maxQuantity, c.availableQuantity]), [
-    [SOYA, 60, 0, 500, 500],
+    [SOYA, 65, 0, 500, 500],
     [SOYA, 75, 0, 500, 500],
     [SOYA, 90, 0, 500, 500],
   ]);
@@ -133,7 +133,7 @@ test('Change dish, Edit for this day and Edit everywhere each have their own eff
   assert.equal(copy.status, 200);
   const copyId = (await copy.json()).mealId;
   assert.deepEqual((await day(MON)).classes.map((c: any) => [c.mealName, c.price]), [
-    [SOYA, 60],
+    [SOYA, 65],
     ['Veg Pulao + Raita', 75],
     ['Soyabean Masala + Chapati + Salad', 90],
   ]);
@@ -144,7 +144,7 @@ test('Change dish, Edit for this day and Edit everywhere each have their own eff
   // Edit everywhere (catalogue dish): every day using it changes, but not the day-only copy.
   // Its price is only the extra price now: the brunch keeps the class price.
   assert.equal((await editMeal(jsonRequest('/api/admin/meals', 'PUT', { id: soya, name: SOYA, price: 85, isVegetarian: false }, staff))).status, 200);
-  assert.deepEqual([(await card(MON, 'Pre-primary')).isVegetarian, (await card(MON, 'Pre-primary')).price], [false, 60]);
+  assert.deepEqual([(await card(MON, 'Pre-primary')).isVegetarian, (await card(MON, 'Pre-primary')).price], [false, 65]);
   assert.deepEqual([(await card(MON, 'Secondary')).isVegetarian, (await card(MON, 'Secondary')).price], [true, 90], 'the day-only copy keeps its own dish');
   assert.deepEqual((await parentSees(WED, 'Primary')).map((x) => x.price), [75], 'still the class price');
   assert.equal((await card(WED, 'Primary')).isVegetarian, false, 'every other day using the dish changes too');

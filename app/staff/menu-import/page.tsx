@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import { formatDatePretty } from '@/lib/utils';
+import { ALLERGEN_FEATURE_ENABLED } from '@/lib/allergen-feature';
 
 type Outcome = 'create' | 'unchanged' | 'replace' | 'conflict-has-orders' | 'conflict-differs' | 'conflict-shared' | 'skip-past' | 'skip-blank' | 'skip-error';
 
@@ -45,8 +46,7 @@ export default function MonthlyMenuImportPage() {
       for (const [key, d] of Object.entries(decisions)) {
         dishes[key] = {
           isVegetarian: d.isVegetarian === '' ? undefined : d.isVegetarian === 'yes',
-          allergens: d.allergens,
-          noAllergens: d.noAllergens,
+          ...(ALLERGEN_FEATURE_ENABLED ? { allergens: d.allergens, noAllergens: d.noAllergens } : {}),
         };
       }
       const form = new FormData();
@@ -163,7 +163,7 @@ export default function MonthlyMenuImportPage() {
             <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
               <h2 className="font-bold text-slate-900">2. New dishes ({newDishes.length})</h2>
               <p className="text-sm text-slate-600">
-                New dishes: choose veg or non-veg and enter the allergens for each one. No price is needed: the brunch price is set by class on the Student Menu page.
+                New dishes: choose veg or non-veg{ALLERGEN_FEATURE_ENABLED ? ' and enter the allergens' : ''} for each one. No price is needed: the brunch price is set by class on the Student Menu page.
               </p>
               <div className="space-y-3">
                 {newDishes.map((d: any) => {
@@ -188,6 +188,7 @@ export default function MonthlyMenuImportPage() {
                             <option value="no">No</option>
                           </select>
                         </label>
+                        {ALLERGEN_FEATURE_ENABLED && (
                         <label className="text-xs font-semibold text-slate-700">
                           Allergens (comma separated)
                           <input
@@ -199,7 +200,9 @@ export default function MonthlyMenuImportPage() {
                             className="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-300 text-base disabled:bg-slate-100"
                           />
                         </label>
+                        )}
                       </div>
+                      {ALLERGEN_FEATURE_ENABLED && (
                       <label className="flex items-center gap-2 min-h-[44px] text-sm text-slate-700">
                         <input
                           type="checkbox"
@@ -209,6 +212,7 @@ export default function MonthlyMenuImportPage() {
                         />
                         This dish contains none of the listed allergens
                       </label>
+                      )}
                       {missing.length > 0 && <p className="text-xs font-semibold text-amber-800">Still needed: {missing.join(', ')}</p>}
                     </div>
                   );

@@ -65,13 +65,13 @@ test('the November 2026 sheet parses exactly: holidays, merged ranges, category 
   assert.ok(plan.days.every((d) => d.weekday!.toLowerCase().startsWith(d.dayLabel.toLowerCase())), 'weekdays match dates');
 });
 
-test('preview lists every new dish as needing a veg and allergen decision (no price), and writes nothing', async () => {
+test('preview lists every new dish as needing a veg decision only (no price, no allergens), and writes nothing', async () => {
   const res = await upload('preview');
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.ok, false);
   assert.equal(body.dishes.length, 14);
-  assert.ok(body.dishes.every((d: any) => !d.existing && d.price === null && !d.problems.includes('Price needed') && d.problems.includes('Allergens needed (or confirm none)')));
+  assert.ok(body.dishes.every((d: any) => !d.existing && d.price === null && !d.problems.includes('Price needed') && !d.problems.includes('Allergens needed (or confirm none)') && d.problems.includes('Confirm vegetarian or not')));
   assert.equal(body.counts.create, 90);
   assert.equal(fs.list('menus').length, 0);
   assert.equal(fs.list('meals').length, 0);
@@ -155,14 +155,14 @@ test('bad rows are reported and block publishing; blank cells stay unbookable', 
   assert.equal(fs.list('menus').length, 0);
 });
 
-test('allergens typed by staff are stored and linked; parents and signed-out users cannot import', async () => {
+test('allergens are no longer saved by the import (even if an older screen sends them); parents and signed-out users cannot import', async () => {
   const decisions = allDishDecisions();
   decisions[dishKey('Paneer butter Masala+Dal+Chapati+Rice')] = { price: 90, isVegetarian: true, allergens: 'Milk, Wheat' } as any;
   await upload('publish', { dishes: decisions });
   const paneer = fs.list('meals').find((m) => m.name === 'Paneer butter Masala+Dal+Chapati+Rice')!;
-  assert.equal(paneer.allergens, 'Milk, Wheat');
+  assert.equal(paneer.allergens, null);
   assert.equal(paneer.price, null, 'a price sent by an older screen is ignored: the brunch is priced by class');
-  assert.equal(fs.list('mealAllergens').filter((l) => l.mealId === paneer.id).length, 2);
+  assert.equal(fs.list('mealAllergens').filter((l) => l.mealId === paneer.id).length, 0);
 
   const parent = await signedInAs(fs, 'PARENT');
   assert.equal((await upload('preview', {}, november2026Workbook(), parent)).status, 403);
