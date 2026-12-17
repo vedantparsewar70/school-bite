@@ -3,6 +3,7 @@ import { compareByClassDivisionName, divisionOf } from '@/lib/division';
 import { db } from '@/lib/firebase-admin';
 import { getCurrentUser } from '@/lib/auth';
 import { getTodayString, isSundayDate } from '@/lib/utils';
+import { ALLERGEN_FEATURE_ENABLED } from '@/lib/allergen-feature';
 import { dayPlan, menuEntriesOn } from '@/lib/serving-day';
 import {
   AlreadyServedError,
@@ -126,7 +127,7 @@ export async function GET(req: Request) {
         servedAt,
         isExtra: it.kind === 'EXTRA',
       });
-      if (it.hasAllergyAlert) {
+      if (ALLERGEN_FEATURE_ENABLED && it.hasAllergyAlert) {
         row.hasAllergyAlert = true;
         const a = it.conflictAllergens || student.allergies || null;
         if (a && !(row.allergens || '').includes(a)) row.allergens = row.allergens ? `${row.allergens}, ${a}` : a;

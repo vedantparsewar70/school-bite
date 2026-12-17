@@ -2,6 +2,16 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getTodayString, APP_TIMEZONE, isDeadlinePassed } from '@/lib/utils';
 import { evaluateAllergyConflict, getSystemSetting } from '@/lib/allergy';
+import { ALLERGEN_FEATURE_ENABLED } from '@/lib/allergen-feature';
+
+/** While allergens are off, a dish is sent without any allergen fields (the stored data is kept). */
+function withoutAllergens<T extends Record<string, unknown>>(meal: T): T {
+  if (ALLERGEN_FEATURE_ENABLED) return meal;
+  const { allergens, mealAllergens, ...rest } = meal;
+  void allergens;
+  void mealAllergens;
+  return { ...rest, allergensList: [] } as unknown as T;
+}
 import { getCurrentUser } from '@/lib/auth';
 import { getStudentCategory } from '@/lib/student-category';
 import { displayMenuEntry, type MenuEntryLike } from '@/lib/menu-entries';
@@ -175,7 +185,7 @@ export async function GET(req: Request) {
         mealName: mealObj.name,
       };
 
-      if (childId && studentAllergiesList.length > 0) {
+      if (ALLERGEN_FEATURE_ENABLED && childId && studentAllergiesList.length > 0) {
         const conflictRes = evaluateAllergyConflict(studentAllergiesList, allergensList, studentName, mealObj.name);
         allergyEvaluation = {
           hasConflict: conflictRes.hasConflict,
@@ -194,12 +204,12 @@ export async function GET(req: Request) {
         isPastDate,
         isAvailable,
         isDeadlinePassed: deadlinePassed,
-        meal: {
+        meal: withoutAllergens({
           ...mealObj,
           price: mainPriceFor((item as any).studentCategory),
           allergensList,
           imageUrl: null, // No photo
-        },
+        }),
         allergyEvaluation,
       };
     }).filter((m): m is NonNullable<typeof m> => m !== null);
@@ -231,7 +241,7 @@ export async function GET(req: Request) {
               });
             }
             const conflict =
-              childId && studentAllergiesList.length > 0
+              ALLERGEN_FEATURE_ENABLED && childId && studentAllergiesList.length > 0
                 ? evaluateAllergyConflict(studentAllergiesList, allergensList, studentName, meal.name)
                 : { hasConflict: false, matchingAllergens: [] as string[] };
             const availableQuantity = Number(e.availableQuantity ?? 0);
@@ -252,8 +262,8 @@ export async function GET(req: Request) {
                 category: meal.category,
                 isVegetarian: meal.isVegetarian !== false,
                 description: meal.description || null,
-                allergens: meal.allergens || null,
-                allergensList,
+                allergens: ALLERGEN_FEATURE_ENABLED ? meal.allergens || null : null,
+                allergensList: ALLERGEN_FEATURE_ENABLED ? allergensList : [],
                 imageUrl: null,
               },
               allergyEvaluation: {

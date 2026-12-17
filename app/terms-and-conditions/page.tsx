@@ -102,7 +102,7 @@ export default async function TermsAndConditionsPage() {
                 <strong>Menus and Portions:</strong> Menus are published for upcoming school days. Items have limited portions and cannot be ordered once sold out.
               </li>
               <li>
-                <strong>Allergies:</strong> Allergy information is entered by parents. The canteen cannot guarantee any meal is free of allergens.
+                <strong>Allergies:</strong> Allergen information is not provided. Parents of children with allergies, please contact the school. The canteen cannot guarantee any meal is free of allergens.
               </li>
             </ul>
           </section>

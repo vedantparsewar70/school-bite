@@ -207,7 +207,7 @@ test('the main-dish rules ignore extra lines, and the monthly import never chang
 
 // --- Parents ----------------------------------------------------------------------------------
 
-test('parents see extras under the main brunch with price, stock, max 3 and an allergy warning', async () => {
+test('parents see extras under the main brunch with price, stock and max 3 (no allergy warning: allergens are off)', async () => {
   await addBanana(10);
   await extrasPost({ action: 'add', date: DAY, studentCategory: 'Primary', mealId: 'meal_buttermilk', portions: 5 });
   const body = await (await parentMenu(jsonRequest(`/api/menu?date=${DAY}&childId=stu_1`, 'GET', undefined, parent))).json();
@@ -217,13 +217,15 @@ test('parents see extras under the main brunch with price, stock, max 3 and an a
     ['Buttermilk', 15, 5, 3, true],
   ]);
   const butter = body.extras.find((e: any) => e.meal.name === 'Buttermilk');
-  assert.equal(butter.allergyEvaluation.hasConflict, true);
-  assert.deepEqual(butter.allergyEvaluation.matchingAllergens.map((a: string) => a.toLowerCase()), ['milk']);
+  assert.equal(butter.allergyEvaluation.hasConflict, false);
+  assert.deepEqual(butter.allergyEvaluation.matchingAllergens, []);
+  assert.equal(butter.meal.allergens, null);
+  assert.deepEqual(butter.meal.allergensList, []);
   const secondary = await (await parentMenu(jsonRequest(`/api/menu?date=${DAY}&category=Secondary`, 'GET'))).json();
   assert.deepEqual(secondary.extras, [], 'extras are per class');
 });
 
-test('one payment for brunch + extras: server prices, stock taken from the extra, lines marked EXTRA, allergy flagged', async () => {
+test('one payment for brunch + extras: server prices, stock taken from the extra, lines marked EXTRA, no allergy flag', async () => {
   await addBanana(10);
   await extrasPost({ action: 'add', date: DAY, studentCategory: 'Primary', mealId: 'meal_buttermilk', portions: 5 });
   const orderId = await payFor([line('meal_dal'), line('meal_banana', 2, 'EXTRA'), line('meal_buttermilk', 1, 'EXTRA')]);
@@ -236,7 +238,7 @@ test('one payment for brunch + extras: server prices, stock taken from the extra
   const main = items.find((it) => it.mealId === 'meal_dal')!;
   assert.equal(main.kind, undefined, 'main lines are as before');
   assert.equal(main.menuId, MAIN);
-  assert.equal(items.find((it) => it.mealId === 'meal_buttermilk')!.hasAllergyAlert, true);
+  assert.equal(items.find((it) => it.mealId === 'meal_buttermilk')!.hasAllergyAlert, false);
   assert.equal(fs.getDoc('menuExtras', BANANA)?.availableQuantity, 8);
   assert.equal(fs.getDoc('menus', MAIN)?.availableQuantity, 49);
 

@@ -7,6 +7,7 @@ import { isLiveMenuEntry, menuEntryAppliesTo, rankMenuEntries, type MenuEntryLik
 type StoredMenu = MenuEntryLike & { id: string; holidayReason?: string | null };
 type StoredOrderItem = { menuId?: string; mealId?: string; studentCategory?: string | null };
 import { getTodayString, APP_TIMEZONE, isSundayDate } from './utils';
+import { ALLERGEN_FEATURE_ENABLED } from './allergen-feature';
 import type { XlsxSheet } from './xlsx-reader';
 import { getDefaultPortions } from './brunch-prices-server';
 
@@ -320,14 +321,15 @@ export async function applyMonthlyMenu(
           mealId: existing?.id || newMealId(cell.dish),
           existing: Boolean(existing),
           price: Number.isFinite(price) && price > 0 ? price : null,
-          allergens: existing ? existing.allergens || null : typedAllergens || null,
+          // Allergens are off (lib/allergen-feature.ts): none are asked for or saved on new dishes.
+          allergens: existing ? existing.allergens || null : ALLERGEN_FEATURE_ENABLED ? typedAllergens || null : null,
           isVegetarian: existing ? existing.isVegetarian !== false : typeof input.isVegetarian === 'boolean' ? input.isVegetarian : null,
           dates: [],
           categories: [],
           problems: [],
         };
         if (!existing) {
-          if (!typedAllergens && input.noAllergens !== true) dish.problems.push('Allergens needed (or confirm none)');
+          if (ALLERGEN_FEATURE_ENABLED && !typedAllergens && input.noAllergens !== true) dish.problems.push('Allergens needed (or confirm none)');
           if (typeof input.isVegetarian !== 'boolean') dish.problems.push('Confirm vegetarian or not');
         }
         dishes.set(key, dish);

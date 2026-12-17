@@ -259,26 +259,25 @@ test('OK: kitchen bulk PATCH skips unpaid/cancelled/other-date orders', async ()
 
 // ---------------------------------------------------------------- 9. CATEGORIES AND ALLERGIES
 
-test('BUG: with default settings a meal matching the child\'s allergy is sold (server only flags it)', async () => {
+test('allergens off: a meal matching a child\'s recorded allergy is sold with no flag, whatever the allergy policy setting', async () => {
   fs.seed('students', 'stu_mine', { id: 'stu_mine', parentId: 'par_usr_parent', name: 'Riya', grade: '3', division: 'A', rollNo: '7', studentCategory: 'Primary', allergies: 'Milk', isActive: true });
   seedMenu(MON, 'Primary', 'meal_paneer');
   const res = await checkout([{ studentId: 'stu_mine', mealId: 'meal_paneer', date: MON, quantity: 1 }]);
   assert.equal(res.status, 200, await res.clone().text());
   const items = fs.list('orderItems');
   assert.equal(items.length, 1);
-  assert.equal(items[0].hasAllergyAlert, true, 'order accepted, only flagged');
+  assert.equal(items[0].hasAllergyAlert, false, 'no allergy flag while allergens are off');
 
-  // With the school policy switched off it is blocked server-side. (The first order is cancelled
-  // first: the child may only have one brunch per day.)
+  // The old school policy setting no longer blocks anything. (The first order is cancelled first:
+  // the child may only have one brunch per day.)
   const first = fs.list('orders')[0];
   fs.seed('orders', first.id, { ...first, orderStatus: 'CANCELLED', paymentStatus: 'REFUNDED' });
   await setSystemSetting('ALLOW_ALLERGY_ORDERS', 'false');
   const blocked = await checkout([{ studentId: 'stu_mine', mealId: 'meal_paneer', date: MON, quantity: 1 }]);
-  assert.equal(blocked.status, 400);
-  assert.match((await blocked.json()).error, /allergen/i);
+  assert.equal(blocked.status, 200, await blocked.clone().text());
 });
 
-test('OK: multi-child multi-date cart checks each line against its own child category, allergy and date', async () => {
+test('OK: multi-child multi-date cart checks each line against its own child category and date (no allergy flags)', async () => {
   fs.seed('students', 'stu_mine', { id: 'stu_mine', parentId: 'par_usr_parent', name: 'Riya', grade: '3', division: 'A', rollNo: '7', studentCategory: 'Primary', allergies: 'Milk', isActive: true });
   seedMenu(MON, 'Primary', 'meal_paneer');
   seedMenu(MON, 'Secondary', 'meal_paneer');
@@ -297,7 +296,7 @@ test('OK: multi-child multi-date cart checks each line against its own child cat
   const wrongDate = await checkout([{ studentId: 'stu_sib', mealId: 'meal_soya', date: MON, quantity: 1 }]);
   assert.equal(wrongDate.status, 400);
 
-  // Valid mix: only Riya's line carries the allergy flag.
+  // Valid mix: no line carries an allergy flag (allergens are off), whatever the browser sends.
   const ok = await checkout([
     { studentId: 'stu_mine', mealId: 'meal_paneer', date: MON, quantity: 1, hasAllergyAlert: false },
     { studentId: 'stu_sib', mealId: 'meal_paneer', date: MON, quantity: 1, hasAllergyAlert: true },
@@ -306,7 +305,7 @@ test('OK: multi-child multi-date cart checks each line against its own child cat
   assert.equal(ok.status, 200, await ok.clone().text());
   const items = fs.list('orderItems');
   const flag = (sid: string, date: string) => items.find((i: any) => i.studentId === sid && i.date === date)?.hasAllergyAlert;
-  assert.equal(flag('stu_mine', MON), true);
+  assert.equal(flag('stu_mine', MON), false);
   assert.equal(flag('stu_sib', MON), false);
   assert.equal(flag('stu_sib', TUE), false);
 });

@@ -86,8 +86,8 @@ test('the Serve list has one row per child (siblings separate), only paid, activ
   assert.equal(riya.division, 'A');
   assert.equal(riya.rollNo, '7');
   assert.equal(riya.studentCategory, 'Primary');
-  assert.equal(riya.hasAllergyAlert, true);
-  assert.equal(riya.allergens, 'Peanut');
+  assert.equal(riya.hasAllergyAlert, false, 'no allergy badge while allergens are off');
+  assert.equal(riya.allergens, null);
   assert.equal(riya.meals[0].mealName, 'Dal Khichdi');
   assert.equal(body.rows.find((r: any) => r.studentId === 'stu_arjun').meals[0].quantity, 2);
   assert.deepEqual(body.totals, { children: 3, served: 0 });

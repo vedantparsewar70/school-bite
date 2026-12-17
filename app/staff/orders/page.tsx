@@ -3,6 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, AlertTriangle, Search, Undo2, Phone, X, RefreshCw } from 'lucide-react';
 import { formatDatePretty, getTodayString } from '@/lib/utils';
+import { ALLERGEN_FEATURE_ENABLED } from '@/lib/allergen-feature';
 import { formatServeTime } from '@/lib/service-dates';
 import { DEFAULT_SERVE_FILTER, filterServeRows, serveCounter, type ServeFilter, type ServeStatusFilter } from '@/lib/serve-filter';
 import { useSyncWatcher, broadcastSyncEvent } from '@/lib/client-sync';
@@ -385,7 +386,7 @@ function ServeContent() {
                         <p className="text-base font-semibold text-slate-800 mt-1 break-words">
                           {r.meals.map((m) => `${m.mealName}${m.quantity > 1 ? ` × ${m.quantity}` : ''}${(m as { isExtra?: boolean }).isExtra ? ' (extra)' : ''}`).join(', ')}
                         </p>
-                        {r.hasAllergyAlert && (
+                        {ALLERGEN_FEATURE_ENABLED && r.hasAllergyAlert && (
                           <p className="mt-1.5 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-100 text-rose-800 text-sm font-bold">
                             <AlertTriangle className="w-4 h-4" /> Allergy{r.allergens ? `: ${r.allergens}` : ''}
                           </p>
