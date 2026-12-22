@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { compareByClassDivisionName, divisionOf } from '@/lib/division';
 import { db } from '@/lib/firebase-admin';
 import { getCurrentUser } from '@/lib/auth';
+import { savedLinePrices } from '@/lib/serve-filter';
 import { getTodayString, isSundayDate } from '@/lib/utils';
 import { ALLERGEN_FEATURE_ENABLED } from '@/lib/allergen-feature';
 import { dayPlan, menuEntriesOn } from '@/lib/serving-day';
@@ -54,8 +55,9 @@ function wholeDayReason(date: string, menus: Array<{ isHoliday?: boolean; holida
 
 /**
  * The Serve list for one date: ONE ROW PER CHILD. Only paid, not cancelled orders, only that date's
- * meals. No prices, payments or parent contact details. A child with several dishes (or orders) on
- * the date is one row; it counts as served once every one of those meals was handed over.
+ * meals. Includes per-line saved paid prices (unitPrice/totalPrice snapshot), but NO order totals
+ * across children, payments, revenue or parent contact details. A child with several dishes (or
+ * orders) on the date is one row; it counts as served once every one of those meals was handed over.
  */
 export async function GET(req: Request) {
   try {
@@ -90,7 +92,16 @@ export async function GET(req: Request) {
       division: string;
       rollNo: string;
       studentCategory: string;
-      meals: Array<{ orderItemId: string; orderId: string; mealName: string; quantity: number; servedAt: string | null; isExtra: boolean }>;
+      meals: Array<{
+        orderItemId: string;
+        orderId: string;
+        mealName: string;
+        quantity: number;
+        unitPrice: number | null;
+        totalPrice: number | null;
+        servedAt: string | null;
+        isExtra: boolean;
+      }>;
       hasAllergyAlert: boolean;
       allergens: string | null;
       servedAt: string | null;
@@ -119,11 +130,15 @@ export async function GET(req: Request) {
           servedBy: null,
         } as Row);
       const servedAt = itemServedAt(order, date, it.id);
+      const quantity = Number(it.quantity || 1);
+      const { unitPrice, totalPrice } = savedLinePrices(it, quantity);
       row.meals.push({
         orderItemId: it.id,
         orderId: String(it.orderId),
         mealName: it.mealName || 'Meal',
-        quantity: Number(it.quantity || 1),
+        quantity,
+        unitPrice,
+        totalPrice,
         servedAt,
         isExtra: it.kind === 'EXTRA',
       });
