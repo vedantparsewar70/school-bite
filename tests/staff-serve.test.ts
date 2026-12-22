@@ -10,7 +10,15 @@ import { GET as stats } from '../app/api/admin/stats/route';
 import { GET as teacherOrders } from '../app/api/staff/teacher-orders/route';
 import { DELETE as deleteMenu } from '../app/api/admin/menus/route';
 import { cancelOrderWithRefund, OrderCancellationError, type RefundClient } from '../lib/order-cancellation';
-import { DEFAULT_SERVE_FILTER, filterServeRows, serveCounter } from '../lib/serve-filter';
+import {
+  DEFAULT_SERVE_FILTER,
+  filterServeRows,
+  formatServeLineMeta,
+  savedLinePrices,
+  serveCounter,
+  serveRowExtrasTotal,
+} from '../lib/serve-filter';
+import { saveBrunchPrices } from '../lib/brunch-prices-server';
 
 const TODAY = '2026-11-17'; // Tuesday
 const TOMORROW = '2026-11-18';
@@ -30,12 +38,16 @@ function student(id: string, name: string, grade: string, division: string, roll
   fs.seed('students', id, { id, parentId: 'par_x', name, grade, division, rollNo, studentCategory, isActive: true, ...extra });
 }
 
-function order(id: string, lines: Array<{ item: string; studentId: string; date?: string; meal?: string; quantity?: number; allergy?: string }>, fields: Record<string, unknown> = {}) {
+function order(id: string, lines: Array<{ item: string; studentId: string; date?: string; meal?: string; quantity?: number; allergy?: string; unitPrice?: number; totalPrice?: number; kind?: string }>, fields: Record<string, unknown> = {}) {
   fs.seed('orders', id, { id, parentId: 'par_x', totalAmount: 80 * lines.length, paymentStatus: 'PAID', orderStatus: 'CONFIRMED', ...fields });
   for (const l of lines) {
+    const qty = l.quantity || 1;
+    const unitPrice = l.unitPrice ?? 80;
+    const totalPrice = l.totalPrice ?? unitPrice * qty;
     fs.seed('orderItems', l.item, {
       id: l.item, orderId: id, studentId: l.studentId, mealId: 'meal_dal', mealName: l.meal || 'Dal Khichdi', date: l.date || TODAY,
-      quantity: l.quantity || 1, unitPrice: 80, totalPrice: 80, hasAllergyAlert: Boolean(l.allergy), conflictAllergens: l.allergy || null,
+      quantity: qty, unitPrice, totalPrice, ...(l.kind ? { kind: l.kind } : {}),
+      hasAllergyAlert: Boolean(l.allergy), conflictAllergens: l.allergy || null,
     });
   }
 }
@@ -75,7 +87,7 @@ const tick = (orderItemIds: string[], action: 'serve' | 'undo' = 'serve', header
 const row = async (studentId: string) => (await list()).body.rows.find((r: any) => r.studentId === studentId);
 const dateState = (orderId: string, date = TODAY) => fs.getDoc('orders', orderId)?.serviceDates?.[date];
 
-test('the Serve list has one row per child (siblings separate), only paid, active, same-date meals, and no money', async () => {
+test('the Serve list has one row per child (siblings separate), only paid, active, same-date meals, per-line paid prices only', async () => {
   const { status, body } = await list();
   assert.equal(status, 200);
   assert.equal(body.date, TODAY);
@@ -89,10 +101,15 @@ test('the Serve list has one row per child (siblings separate), only paid, activ
   assert.equal(riya.hasAllergyAlert, false, 'no allergy badge while allergens are off');
   assert.equal(riya.allergens, null);
   assert.equal(riya.meals[0].mealName, 'Dal Khichdi');
-  assert.equal(body.rows.find((r: any) => r.studentId === 'stu_arjun').meals[0].quantity, 2);
+  assert.equal(riya.meals[0].unitPrice, 80);
+  assert.equal(riya.meals[0].totalPrice, 80);
+  const arjunMeal = body.rows.find((r: any) => r.studentId === 'stu_arjun').meals[0];
+  assert.equal(arjunMeal.quantity, 2);
+  assert.equal(arjunMeal.unitPrice, 80);
+  assert.equal(arjunMeal.totalPrice, 160);
   assert.deepEqual(body.totals, { children: 3, served: 0 });
   const raw = JSON.stringify(body);
-  for (const secret of ['totalAmount', 'unitPrice', 'totalPrice', 'parentEmail', 'parentPhone', 'transactionRef', 'payments', 'Kabir']) {
+  for (const secret of ['totalAmount', 'revenue', 'cashfreeOrderId', 'paymentSessionId', 'parentEmail', 'parentPhone', 'transactionRef', 'payments', 'Kabir']) {
     assert.ok(!raw.includes(secret), `serve list must not contain ${secret}`);
   }
 });
@@ -247,9 +264,105 @@ test('staff never receive revenue, order totals, payments or parent contact deta
     id: 'TCH-1', teacherName: 'Asha Rao', teacherPhone: '9876543210', date: TODAY, paymentStatus: 'PAID', orderStatus: 'CONFIRMED',
     totalAmount: 120, transactionRef: 'CF-T-1', cashfreeOrderId: 'cf_t1', paymentSessionId: 'sess_t1', items: [{ mealId: 'TM-1', mealName: 'Veg Thali', quantity: 1, price: 120 }],
   });
-  const teachers = JSON.stringify(await (await teacherOrders(jsonRequest(`/api/staff/teacher-orders?date=${TODAY}`, 'GET', undefined, staff))).json());
+  const teacherBody = await (await teacherOrders(jsonRequest(`/api/staff/teacher-orders?date=${TODAY}`, 'GET', undefined, staff))).json();
+  const teachers = JSON.stringify(teacherBody);
   assert.ok(teachers.includes('Asha Rao') && teachers.includes('9876543210') && teachers.includes('Veg Thali'));
+  assert.deepEqual(teacherBody.orders[0].items, [{ mealId: 'TM-1', mealName: 'Veg Thali', quantity: 1, unitPrice: 120, totalPrice: 120 }]);
   for (const secret of ['totalAmount', 'CF-T-1', 'cf_t1', 'sess_t1', '"price"']) assert.ok(!teachers.includes(secret), `teacher orders must not contain ${secret}`);
+});
+
+test('Serve prices come from the saved order line snapshot, never the current class or menu price', async () => {
+  await saveBrunchPrices({ 'Pre-primary': 65, Primary: 75, Secondary: 90 }, 'usr_admin');
+  student('stu_price', 'Ananya Verma', '3', 'A', '4', 'Primary');
+  student('stu_qty', 'Rohan Patel', '4', 'B', '5', 'Primary');
+  order('ORD-SNAP', [
+    { item: 'oit_snap_main', studentId: 'stu_price', meal: 'Paneer Mutter + Dal Lasuni + Rice + Chapati', quantity: 1, unitPrice: 75, totalPrice: 75 },
+    { item: 'oit_snap_extra', studentId: 'stu_price', meal: 'Banana', quantity: 2, unitPrice: 10, totalPrice: 20, kind: 'EXTRA' },
+    { item: 'oit_qty_main', studentId: 'stu_qty', meal: 'Paneer Mutter + Dal Lasuni + Rice + Chapati', quantity: 2, unitPrice: 75, totalPrice: 150 },
+  ], {
+    parentEmail: 'parent@example.com',
+    parentPhone: '9999988888',
+    transactionRef: 'CF-SNAP-999',
+  });
+  // Change both the class price and the dish price after payment.
+  await saveBrunchPrices({ 'Pre-primary': 85, Primary: 110, Secondary: 130 }, 'usr_admin');
+  fs.seed('meals', 'meal_dal', { id: 'meal_dal', name: 'Dal Khichdi', price: 110, category: 'LUNCH', isVegetarian: true });
+
+  const { status, body } = await list();
+  assert.equal(status, 200);
+  const ananya = body.rows.find((r: any) => r.studentId === 'stu_price');
+  assert.equal(ananya.meals.length, 2);
+  assert.equal(ananya.meals[0].isExtra, false);
+  assert.equal(ananya.meals[0].unitPrice, 75);
+  assert.equal(ananya.meals[0].totalPrice, 75);
+  assert.equal(formatServeLineMeta(ananya.meals[0]), '· ₹75');
+  assert.equal(ananya.meals[1].isExtra, true);
+  assert.equal(ananya.meals[1].unitPrice, 10);
+  assert.equal(ananya.meals[1].totalPrice, 20);
+  assert.equal(formatServeLineMeta(ananya.meals[1]), '×2 · ₹20');
+  assert.equal(serveRowExtrasTotal(ananya.meals), 95);
+
+  const rohan = body.rows.find((r: any) => r.studentId === 'stu_qty');
+  assert.equal(rohan.meals[0].quantity, 2);
+  assert.equal(rohan.meals[0].unitPrice, 75);
+  assert.equal(rohan.meals[0].totalPrice, 150);
+  assert.equal(formatServeLineMeta(rohan.meals[0]), '×2 · ₹150');
+  assert.equal(serveRowExtrasTotal(rohan.meals), null, 'no row total without extras');
+
+  // Privacy: no order totals across children, payment refs, or parent contact details.
+  const raw = JSON.stringify(body);
+  for (const secret of ['totalAmount', 'CF-SNAP-999', 'parent@example.com', '9999988888', 'parentEmail', 'parentPhone', 'revenue']) {
+    assert.ok(!raw.includes(secret), `serve list must not contain ${secret}`);
+  }
+});
+
+test('Serve price helpers handle missing/partial snapshots without falling back to menu prices', () => {
+  assert.deepEqual(savedLinePrices({ unitPrice: 75 }, 2), { unitPrice: 75, totalPrice: 150 });
+  assert.deepEqual(savedLinePrices({ totalPrice: 150 }, 2), { unitPrice: 75, totalPrice: 150 });
+  assert.deepEqual(savedLinePrices({ unitPrice: 75, totalPrice: 140 }, 2), { unitPrice: 75, totalPrice: 140 });
+  assert.deepEqual(savedLinePrices({}, 2), { unitPrice: null, totalPrice: null });
+  assert.equal(formatServeLineMeta({ quantity: 2, unitPrice: null, totalPrice: null }), '×2');
+  assert.equal(formatServeLineMeta({ quantity: 1, unitPrice: null, totalPrice: null }), '');
+  assert.equal(serveRowExtrasTotal([
+    { quantity: 1, unitPrice: 75, totalPrice: 75, isExtra: false },
+    { quantity: 1, unitPrice: null, totalPrice: null, isExtra: true },
+  ]), null, 'no misleading partial row total when a line lacks a saved price');
+  // Legacy teacher item using `price` field.
+  assert.deepEqual(savedLinePrices({ price: 120 }, 2, true), { unitPrice: 120, totalPrice: 240 });
+  assert.equal(formatServeLineMeta({ quantity: 2, price: 120 }, true), '×2 · ₹240');
+});
+
+test('staff teacher-orders returns per-line saved prices (even with qty > 1) and hides payment refs/totals', async () => {
+  fs.seed('teacher_orders', 'TCH-2', {
+    id: 'TCH-2',
+    teacherName: 'Meena Nair',
+    teacherPhone: '9123456789',
+    date: TODAY,
+    paymentStatus: 'PAID',
+    orderStatus: 'CONFIRMED',
+    totalAmount: 280,
+    transactionRef: 'CF-T-2',
+    cashfreeOrderId: 'cf_t2',
+    paymentSessionId: 'sess_t2',
+    items: [
+      { mealId: 'TM-1', mealName: 'Veg Thali', quantity: 2, unitPrice: 120, totalPrice: 240 },
+      { mealId: 'TM-2', mealName: 'Masala Chai', quantity: 2, unitPrice: 20, totalPrice: 40 },
+    ],
+  });
+  const res = await teacherOrders(jsonRequest(`/api/staff/teacher-orders?date=${TODAY}`, 'GET', undefined, staff));
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  const order2 = body.orders.find((o: any) => o.id === 'TCH-2');
+  assert.deepEqual(order2.items, [
+    { mealId: 'TM-1', mealName: 'Veg Thali', quantity: 2, unitPrice: 120, totalPrice: 240 },
+    { mealId: 'TM-2', mealName: 'Masala Chai', quantity: 2, unitPrice: 20, totalPrice: 40 },
+  ]);
+  assert.equal(formatServeLineMeta(order2.items[0], true), '×2 · ₹240');
+  assert.equal(formatServeLineMeta(order2.items[1], true), '×2 · ₹40');
+  const raw = JSON.stringify(body);
+  for (const secret of ['totalAmount', 'CF-T-2', 'cf_t2', 'sess_t2', '"price"', 'revenue']) {
+    assert.ok(!raw.includes(secret), `teacher orders must not contain ${secret}`);
+  }
 });
 
 test('staff may delete a menu entry only when it has no active orders', async () => {

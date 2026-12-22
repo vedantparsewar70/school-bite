@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/firebase-admin';
 import { getCurrentUser } from '@/lib/auth';
 import { getTodayString } from '@/lib/utils';
+import { savedLinePrices } from '@/lib/serve-filter';
 import { formatServeTime } from '@/lib/service-dates';
 
 export const runtime = 'nodejs';
@@ -55,7 +56,11 @@ export async function GET(req: Request) {
         collectedAt: o.collectedAt || null,
         notes: o.notes || null,
         createdAt: o.createdAt,
-        items: (o.items || []).map((it: any) => ({ mealId: it.mealId, mealName: it.mealName, quantity: it.quantity })),
+        items: (o.items || []).map((it: any) => {
+          const quantity = Number(it.quantity || 1);
+          const { unitPrice, totalPrice } = savedLinePrices(it, quantity, true);
+          return { mealId: it.mealId, mealName: it.mealName, quantity, unitPrice, totalPrice };
+        }),
       }));
       return NextResponse.json({ orders: trimmed });
     }

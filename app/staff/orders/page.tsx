@@ -2,10 +2,18 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, AlertTriangle, Search, Undo2, Phone, X, RefreshCw } from 'lucide-react';
-import { formatDatePretty, getTodayString } from '@/lib/utils';
+import { formatDatePretty, formatINR, getTodayString } from '@/lib/utils';
 import { ALLERGEN_FEATURE_ENABLED } from '@/lib/allergen-feature';
 import { formatServeTime } from '@/lib/service-dates';
-import { DEFAULT_SERVE_FILTER, filterServeRows, serveCounter, type ServeFilter, type ServeStatusFilter } from '@/lib/serve-filter';
+import {
+  DEFAULT_SERVE_FILTER,
+  filterServeRows,
+  formatServeLineMeta,
+  serveCounter,
+  serveRowExtrasTotal,
+  type ServeFilter,
+  type ServeStatusFilter,
+} from '@/lib/serve-filter';
 import { useSyncWatcher, broadcastSyncEvent } from '@/lib/client-sync';
 import { fetchWithTimeout } from '@/lib/fetch-timeout';
 import { classDivisionLabel, DIVISIONS } from '@/lib/division';
@@ -19,7 +27,16 @@ type ServeRow = {
   division: string;
   rollNo: string;
   studentCategory: string;
-  meals: Array<{ orderItemId: string; orderId: string; mealName: string; quantity: number; servedAt: string | null }>;
+  meals: Array<{
+    orderItemId: string;
+    orderId: string;
+    mealName: string;
+    quantity: number;
+    unitPrice?: number | null;
+    totalPrice?: number | null;
+    isExtra?: boolean;
+    servedAt: string | null;
+  }>;
   hasAllergyAlert: boolean;
   allergens: string | null;
   served: boolean;
@@ -33,7 +50,13 @@ type TeacherOrder = {
   orderStatus: string;
   collectedAt: string | null;
   notes: string | null;
-  items: Array<{ mealName: string; quantity: number }>;
+  items: Array<{
+    mealName: string;
+    quantity: number;
+    unitPrice?: number | null;
+    totalPrice?: number | null;
+    price?: number | null;
+  }>;
 };
 
 const CATEGORIES = ['ALL', 'Pre-primary', 'Primary', 'Secondary'];
@@ -373,6 +396,7 @@ function ServeContent() {
               <ul className="space-y-3">
                 {visibleRows.map((r) => {
                   const isBusy = busy.has(r.key);
+                  const extrasTotal = serveRowExtrasTotal(r.meals);
                   return (
                     <li
                       key={r.key}
@@ -383,9 +407,30 @@ function ServeContent() {
                       <div className="min-w-0 flex-1">
                         <p className="text-lg font-black text-slate-900 leading-tight break-words">{r.studentName}</p>
                         <p className="text-base font-bold text-slate-700 mt-0.5">{classLine(r)}</p>
-                        <p className="text-base font-semibold text-slate-800 mt-1 break-words">
-                          {r.meals.map((m) => `${m.mealName}${m.quantity > 1 ? ` × ${m.quantity}` : ''}${(m as { isExtra?: boolean }).isExtra ? ' (extra)' : ''}`).join(', ')}
-                        </p>
+                        <div className="mt-1 space-y-0.5">
+                          {r.meals.map((m) => {
+                            const meta = formatServeLineMeta(m);
+                            return (
+                              <p key={m.orderItemId} className="text-base font-semibold text-slate-800 leading-snug break-words">
+                                {m.mealName}
+                                {m.isExtra && <span className="text-sm font-medium text-slate-500"> (extra)</span>}
+                                {meta && (
+                                  <>
+                                    {' '}
+                                    <span className="whitespace-nowrap font-bold text-slate-700 tabular-nums">
+                                      {meta}
+                                    </span>
+                                  </>
+                                )}
+                              </p>
+                            );
+                          })}
+                          {extrasTotal !== null && (
+                            <p className="text-sm font-black text-slate-900 pt-0.5 tabular-nums">
+                              Total {formatINR(extrasTotal)}
+                            </p>
+                          )}
+                        </div>
                         {ALLERGEN_FEATURE_ENABLED && r.hasAllergyAlert && (
                           <p className="mt-1.5 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-100 text-rose-800 text-sm font-bold">
                             <AlertTriangle className="w-4 h-4" /> Allergy{r.allergens ? `: ${r.allergens}` : ''}
@@ -443,9 +488,24 @@ function ServeContent() {
                         <Phone className="w-4 h-4" /> {t.teacherPhone}
                       </a>
                     )}
-                    <p className="text-base font-semibold text-slate-800 break-words">
-                      {t.items.map((m) => `${m.mealName}${m.quantity > 1 ? ` × ${m.quantity}` : ''}`).join(', ')}
-                    </p>
+                    <div className="mt-0.5 space-y-0.5">
+                      {t.items.map((m, idx) => {
+                        const meta = formatServeLineMeta(m, true);
+                        return (
+                          <p key={`${m.mealName}-${idx}`} className="text-base font-semibold text-slate-800 leading-snug break-words">
+                            {m.mealName}
+                            {meta && (
+                              <>
+                                {' '}
+                                <span className="whitespace-nowrap font-bold text-slate-700 tabular-nums">
+                                  {meta}
+                                </span>
+                              </>
+                            )}
+                          </p>
+                        );
+                      })}
+                    </div>
                     {t.notes && <p className="text-sm text-slate-600 mt-0.5 break-words">Note: {t.notes}</p>}
                     {given && t.collectedAt && <p className="text-sm font-bold text-emerald-700 mt-1">Served {formatServeTime(t.collectedAt)}</p>}
                   </div>
