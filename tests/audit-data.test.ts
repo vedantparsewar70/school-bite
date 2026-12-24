@@ -241,16 +241,23 @@ test('OK: staff order list shows only paid, active orders; refunds only when ask
   assert.deepEqual(cancelled.map((o: any) => o.id).sort(), ['ORD-REFFAIL', 'ORD-REFPEND', 'ORD-REFUNDED']);
 });
 
-test('FIXED: admin reports count only paid orders as revenue (teacher sales are still reported separately elsewhere)', async () => {
+test('FIXED: admin reports count only paid orders as revenue and separate teacher sales and refunds', async () => {
   seedMix(D, D2);
   const r = await reportSummary();
-  // Paid student revenue is 240 + 160 = 400 over 5 meals in 2 orders.
-  assert.equal(r.summary.totalRevenue, 400);
+  // Paid student revenue is 240 + 160 = 400 over 5 meals in 2 orders; teacher revenue is 240 in 1 order.
+  assert.equal(r.summary.studentRevenue, 400);
+  assert.equal(r.summary.brunchRevenue, 400);
+  assert.equal(r.summary.teacherRevenue, 240);
+  assert.equal(r.summary.totalRevenue, 640);
+  assert.equal(r.summary.refundedAmount, 80 + 120);
   assert.equal(r.summary.totalMealsSold, 5);
-  assert.equal(r.summary.totalOrders, 2);
+  assert.equal(r.summary.studentOrders, 2);
+  assert.equal(r.summary.teacherOrders, 1);
+  assert.equal(r.summary.totalOrders, 3);
   assert.ok(!r.exportRows.some((row: any) => row.orderId === 'ORD-UNPAID'), 'unpaid order is not in the CSV export');
   assert.ok(!r.exportRows.some((row: any) => String(row.orderId).startsWith('ORD-REF')), 'cancelled/refunded are excluded');
-  assert.ok(!r.exportRows.some((row: any) => String(row.orderId).startsWith('TO-')), 'teacher orders (240 paid) are not in reports at all');
+  assert.ok(!r.exportRows.some((row: any) => String(row.orderId).startsWith('TO-')), 'teacher orders are exported separately');
+  assert.deepEqual(r.teacherExportRows.map((row: any) => row.orderId), ['TO-1']);
 });
 
 test('FIXED: admin dashboard stats count only paid orders in orders/value/meal totals', async () => {
